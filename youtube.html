@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Channel Audit Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#14171a;
+    --panel:#1b1f23;
+    --panel-2:#20252a;
+    --line:#31373c;
+    --line-bright:#454d54;
+    --text:#e8ecee;
+    --muted:#8a939b;
+    --green:#5ee6a0;
+    --green-dim:#2f5f4c;
+    --amber:#f2b646;
+    --red:#ff5c5c;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+    --font-body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, #1d2226 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:var(--font-body);
+    padding:28px 20px 60px;
+  }
+  .wrap{max-width:980px;margin:0 auto;}
+
+  /* header */
+  .desk-header{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:16px;margin-bottom:22px;
+    flex-wrap:wrap;gap:10px;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;letter-spacing:.18em;color:var(--green);
+    text-transform:uppercase;display:flex;align-items:center;gap:8px;
+  }
+  .eyebrow::before{
+    content:'';width:7px;height:7px;border-radius:50%;
+    background:var(--green);box-shadow:0 0 8px var(--green);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  h1{
+    font-family:var(--font-display);font-size:26px;margin:4px 0 0;
+    letter-spacing:-.01em;font-weight:700;
+  }
+  .desk-time{
+    font-family:var(--font-mono);font-size:12px;color:var(--muted);
+    text-align:right;
+  }
+
+  /* panels */
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    position:relative;
+  }
+  .panel::before{
+    content:'';position:absolute;top:8px;left:10px;
+    width:5px;height:5px;border-radius:50%;background:var(--line-bright);
+  }
+  .panel-label{
+    font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;
+    color:var(--muted);text-transform:uppercase;
+    padding:10px 14px 8px 22px;
+  }
+
+  /* setup form */
+  #setup{padding:6px 20px 22px;margin-bottom:24px;}
+  .field-row{display:flex;gap:14px;flex-wrap:wrap;padding:0 0 4px;}
+  .field{flex:1;min-width:220px;}
+  .field label{
+    display:block;font-family:var(--font-mono);font-size:10.5px;
+    color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;
+  }
+  .field input{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);padding:10px 12px;border-radius:4px;
+    font-family:var(--font-mono);font-size:13px;
+  }
+  .field input:focus{outline:none;border-color:var(--green-dim);}
+  .field small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.5;}
+  .field small a{color:var(--green);}
+
+  .run-btn{
+    margin-top:16px;
+    font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;
+    text-transform:uppercase;background:var(--panel-2);
+    border:1px solid var(--line-bright);color:var(--green);
+    padding:11px 22px;border-radius:4px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:9px;
+    transition:background .15s, border-color .15s;
+  }
+  .run-btn::before{
+    content:'';width:8px;height:8px;border-radius:50%;
+    background:var(--muted);
+  }
+  .run-btn:hover{border-color:var(--green);background:#232a2d;}
+  .run-btn.loading::before{background:var(--amber);animation:pulse 1s infinite;}
+  .run-btn:disabled{opacity:.6;cursor:default;}
+
+  #status{
+    font-family:var(--font-mono);font-size:12px;margin-top:12px;color:var(--muted);
+    min-height:16px;
+  }
+  #status.error{color:var(--red);}
+
+  /* slate hero */
+  #results{display:none;}
+  .slate{
+    display:flex;gap:22px;align-items:center;flex-wrap:wrap;
+    padding:20px 20px 22px;margin-bottom:20px;
+  }
+  .slate img{
+    width:84px;height:84px;border-radius:8px;border:1px solid var(--line-bright);
+    object-fit:cover;
+  }
+  .slate-id{flex:1;min-width:200px;}
+  .slate-handle{font-family:var(--font-mono);color:var(--muted);font-size:12.5px;}
+  .slate-name{font-family:var(--font-display);font-size:22px;font-weight:700;margin:2px 0 0;}
+  .slate-readouts{
+    display:flex;gap:26px;flex-wrap:wrap;margin-left:auto;
+  }
+  .readout{text-align:right;}
+  .readout .num{
+    font-family:var(--font-mono);font-size:24px;font-weight:700;color:var(--green);
+    font-variant-numeric:tabular-nums;
+  }
+  .readout .lbl{
+    font-family:var(--font-mono);font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.1em;
+  }
+
+  /* meter grid */
+  .meter-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:14px;margin-bottom:20px;
+  }
+  .meter{padding:14px 16px 16px;}
+  .meter-top{display:flex;justify-content:space-between;align-items:baseline;padding:0 0 10px;}
+  .meter-top .lbl{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.09em;
+  }
+  .meter-top .val{
+    font-family:var(--font-mono);font-size:17px;font-weight:700;color:var(--text);
+  }
+  .meter-bar{
+    height:8px;background:var(--panel-2);border-radius:2px;overflow:hidden;
+    border:1px solid var(--line);position:relative;
+  }
+  .meter-bar .fill{
+    height:100%;background:linear-gradient(90deg,var(--green-dim),var(--green));
+    width:0%;transition:width 1s cubic-bezier(.2,.8,.2,1);
+    border-radius:2px;
+  }
+  .meter-ticks{
+    display:flex;justify-content:space-between;margin-top:4px;
+    font-family:var(--font-mono);font-size:9px;color:var(--line-bright);
+  }
+
+  /* chart panel */
+  .chart-panel{padding:6px 18px 20px;margin-bottom:20px;}
+  .chart-panel canvas{max-height:220px;}
+
+  /* rundown table */
+  .rundown{padding:6px 4px 10px;}
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    font-family:var(--font-mono);font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.08em;text-align:left;
+    padding:8px 14px;border-bottom:1px solid var(--line);
+  }
+  tbody td{
+    padding:10px 14px;border-bottom:1px solid var(--line);
+    font-size:13px;vertical-align:middle;
+  }
+  tbody tr:hover{background:var(--panel-2);}
+  .rk{font-family:var(--font-mono);color:var(--amber);font-weight:700;width:26px;}
+  .vtitle{max-width:340px;}
+  .vtitle a{color:var(--text);text-decoration:none;}
+  .vtitle a:hover{color:var(--green);}
+  .vdate{color:var(--muted);font-family:var(--font-mono);font-size:11px;}
+  .num-cell{font-family:var(--font-mono);text-align:right;}
+
+  .foot-note{
+    font-family:var(--font-mono);font-size:10.5px;color:var(--muted);
+    text-align:center;margin-top:26px;line-height:1.7;
+  }
+
+  @media (max-width:600px){
+    .slate-readouts{width:100%;justify-content:space-between;margin-left:0;}
+    .readout{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="desk-header">
+    <div>
+      <div class="eyebrow">Signal Analysis</div>
+      <h1>Channel Audit Desk</h1>
+    </div>
+    <div class="desk-time" id="clock"></div>
+  </div>
+
+  <div class="panel" id="setup">
+    <div class="panel-label">Input Feed</div>
+    <div class="field-row">
+      <div class="field">
+        <label for="channelInput">Channel</label>
+        <input type="text" id="channelInput" placeholder="@handle, channel URL, or channel ID">
+        <small>Examples: @mkbhd, UC... ID, or a full youtube.com/@handle URL.</small>
+      </div>
+    </div>
+    <button class="run-btn" id="runBtn">Run Diagnostic</button>
+    <div id="status"></div>
+  </div>
+
+  <div id="results">
+
+    <div class="panel slate">
+      <img id="avatar" src="" alt="">
+      <div class="slate-id">
+        <div class="slate-handle" id="handleLine"></div>
+        <div class="slate-name" id="nameLine"></div>
+      </div>
+      <div class="slate-readouts">
+        <div class="readout"><div class="num" id="subsNum">–</div><div class="lbl">Subscribers</div></div>
+        <div class="readout"><div class="num" id="viewsNum">–</div><div class="lbl">Total Views</div></div>
+        <div class="readout"><div class="num" id="vidsNum">–</div><div class="lbl">Videos</div></div>
+      </div>
+    </div>
+
+    <div class="meter-grid" id="meterGrid"></div>
+
+    <div class="panel chart-panel">
+      <div class="panel-label">Views per Upload — Last <span id="sampleSizeLabel">50</span> Videos</div>
+      <canvas id="waveform"></canvas>
+    </div>
+
+    <div class="panel rundown">
+      <div class="panel-label">Top 10 by Views (sampled)</div>
+      <table>
+        <thead>
+          <tr><th></th><th>Title</th><th>Published</th><th style="text-align:right">Views</th><th style="text-align:right">Likes</th><th style="text-align:right">Comments</th></tr>
+        </thead>
+        <tbody id="rundownBody"></tbody>
+      </table>
+    </div>
+
+    <div class="foot-note">Metrics are estimated from the most recent sample of uploads (up to 50 videos), not the channel's full history.<br>API usage counts against your own Google Cloud quota.</div>
+
+  </div>
+
+</div>
+
+<script>
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toUTCString().slice(0,25) + ' UTC';
+}
+tickClock(); setInterval(tickClock, 1000);
+
+const SAVED_API_KEY = 'AIzaSyCs1LUdgnd25Vxm_uKCqTuRod8Kl2hYGb8';
+
+const API_BASE = 'https://www.googleapis.com/youtube/v3';
+const runBtn = document.getElementById('runBtn');
+const statusEl = document.getElementById('status');
+let waveformChart = null;
+
+function setStatus(msg, isError){
+  statusEl.textContent = msg || '';
+  statusEl.className = isError ? 'error' : '';
+}
+
+function fmtCompact(n){
+  n = Number(n);
+  if (isNaN(n)) return '–';
+  return new Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:1}).format(n);
+}
+function fmtNum(n){
+  return new Intl.NumberFormat('en-US').format(Number(n)||0);
+}
+function fmtDate(iso){
+  return new Date(iso).toLocaleDateString('en-US', {year:'numeric', month:'short', day:'numeric'});
+}
+
+async function apiGet(path, params){
+  const url = new URL(API_BASE + path);
+  Object.entries(params).forEach(([k,v]) => url.searchParams.set(k,v));
+  const res = await fetch(url.toString());
+  const data = await res.json();
+  if (!res.ok){
+    const msg = data.error && data.error.message ? data.error.message : 'Request failed';
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function extractHandleOrId(raw){
+  let input = raw.trim();
+  input = input.replace(/^https?:\/\/(www\.)?youtube\.com\//i, '');
+  input = input.replace(/\/$/, '');
+  if (/^UC[A-Za-z0-9_-]{20,}$/.test(input)) return {type:'id', value:input};
+  if (input.startsWith('@')) return {type:'handle', value: input};
+  if (input.startsWith('channel/')) return {type:'id', value: input.split('/')[1]};
+  if (input.startsWith('c/') || input.startsWith('user/')) return {type:'legacy', value: input.split('/')[1]};
+  return {type:'handle', value: input.startsWith('@') ? input : '@' + input};
+}
+
+async function resolveChannel(rawInput, key){
+  const parsed = extractHandleOrId(rawInput);
+  let data;
+  if (parsed.type === 'id'){
+    data = await apiGet('/channels', {part:'snippet,statistics,contentDetails', id:parsed.value, key});
+    if (data.items && data.items.length) return data.items[0];
+  }
+  // try forHandle
+  const handleTry = parsed.value.startsWith('@') ? parsed.value : '@' + parsed.value;
+  data = await apiGet('/channels', {part:'snippet,statistics,contentDetails', forHandle:handleTry, key});
+  if (data.items && data.items.length) return data.items[0];
+
+  // fallback: search
+  const searchData = await apiGet('/search', {part:'snippet', q: rawInput, type:'channel', maxResults:1, key});
+  if (searchData.items && searchData.items.length){
+    const cid = searchData.items[0].snippet.channelId || searchData.items[0].id.channelId;
+    data = await apiGet('/channels', {part:'snippet,statistics,contentDetails', id:cid, key});
+    if (data.items && data.items.length) return data.items[0];
+  }
+  throw new Error('Channel not found. Check the handle, URL, or ID.');
+}
+
+async function fetchRecentVideos(uploadsPlaylistId, key){
+  const playlistData = await apiGet('/playlistItems', {
+    part:'contentDetails,snippet', playlistId: uploadsPlaylistId, maxResults:50, key
+  });
+  const items = playlistData.items || [];
+  const ids = items.map(it => it.contentDetails.videoId).filter(Boolean);
+  if (!ids.length) return [];
+  const videosData = await apiGet('/videos', {part:'statistics,snippet', id: ids.join(','), key});
+  return (videosData.items || []).map(v => ({
+    id: v.id,
+    title: v.snippet.title,
+    publishedAt: v.snippet.publishedAt,
+    views: Number(v.statistics.viewCount || 0),
+    likes: Number(v.statistics.likeCount || 0),
+    comments: Number(v.statistics.commentCount || 0),
+  }));
+}
+
+function renderMeter(container, label, valueText, pct){
+  const div = document.createElement('div');
+  div.className = 'panel meter';
+  div.innerHTML = `
+    <div class="meter-top"><span class="lbl">${label}</span><span class="val">${valueText}</span></div>
+    <div class="meter-bar"><div class="fill" style="width:0%"></div></div>
+    <div class="meter-ticks"><span>0</span><span>50</span><span>100</span></div>
+  `;
+  container.appendChild(div);
+  requestAnimationFrame(() => {
+    div.querySelector('.fill').style.width = Math.max(2, Math.min(100, pct)) + '%';
+  });
+}
+
+function scaleToPct(value, max){
+  if (max <= 0) return 0;
+  return (value / max) * 100;
+}
+
+async function runAnalysis(){
+  const key = SAVED_API_KEY;
+  const channelInput = document.getElementById('channelInput').value.trim();
+  if (!channelInput){
+    setStatus('Enter a channel to analyze.', true);
+    return;
+  }
+  runBtn.disabled = true;
+  runBtn.classList.add('loading');
+  setStatus('Resolving channel…');
+  document.getElementById('results').style.display = 'none';
+
+  try {
+    const channel = await resolveChannel(channelInput, key);
+    setStatus('Pulling recent uploads…');
+
+    const uploadsId = channel.contentDetails.relatedPlaylists.uploads;
+    const videos = await fetchRecentVideos(uploadsId, key);
+    if (!videos.length) throw new Error('No videos found for this channel.');
+
+    videos.sort((a,b) => new Date(a.publishedAt) - new Date(b.publishedAt));
+
+    // slate
+    document.getElementById('avatar').src = channel.snippet.thumbnails.default.url;
+    document.getElementById('handleLine').textContent = channel.snippet.customUrl ? '@' + channel.snippet.customUrl.replace(/^@/,'') : channel.snippet.title;
+    document.getElementById('nameLine').textContent = channel.snippet.title;
+
+    const stats = channel.statistics;
+    document.getElementById('subsNum').textContent = stats.hiddenSubscriberCount ? 'Hidden' : fmtCompact(stats.subscriberCount);
+    document.getElementById('viewsNum').textContent = fmtCompact(stats.viewCount);
+    document.getElementById('vidsNum').textContent = fmtCompact(stats.videoCount);
+
+    // metrics
+    const totalViews = videos.reduce((s,v)=>s+v.views,0);
+    const totalLikes = videos.reduce((s,v)=>s+v.likes,0);
+    const totalComments = videos.reduce((s,v)=>s+v.comments,0);
+    const avgViews = totalViews / videos.length;
+    const avgLikes = totalLikes / videos.length;
+    const avgComments = totalComments / videos.length;
+    const engagementRate = totalViews > 0 ? ((totalLikes + totalComments) / totalViews) * 100 : 0;
+
+    const first = new Date(videos[0].publishedAt);
+    const last = new Date(videos[videos.length-1].publishedAt);
+    const monthsSpan = Math.max(1/30, (last - first) / (1000*60*60*24*30));
+    const uploadsPerMonth = videos.length / monthsSpan;
+
+    const maxViews = Math.max(...videos.map(v=>v.views));
+
+    const grid = document.getElementById('meterGrid');
+    grid.innerHTML = '';
+    renderMeter(grid, 'Avg Views / Video', fmtCompact(avgViews), scaleToPct(avgViews, maxViews));
+    renderMeter(grid, 'Engagement Rate', engagementRate.toFixed(2) + '%', Math.min(100, engagementRate * 10));
+    renderMeter(grid, 'Upload Cadence', uploadsPerMonth.toFixed(1) + ' / mo', Math.min(100, uploadsPerMonth * 10));
+    renderMeter(grid, 'Avg Likes / Video', fmtCompact(avgLikes), scaleToPct(avgLikes, Math.max(...videos.map(v=>v.likes))||1));
+    renderMeter(grid, 'Avg Comments / Video', fmtCompact(avgComments), scaleToPct(avgComments, Math.max(...videos.map(v=>v.comments))||1));
+
+    document.getElementById('sampleSizeLabel').textContent = videos.length;
+
+    // chart
+    const ctx = document.getElementById('waveform').getContext('2d');
+    if (waveformChart) waveformChart.destroy();
+    waveformChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: videos.map(v => fmtDate(v.publishedAt)),
+        datasets: [{
+          label: 'Views',
+          data: videos.map(v => v.views),
+          borderColor: '#5ee6a0',
+          backgroundColor: 'rgba(94,230,160,0.12)',
+          pointRadius: 0,
+          borderWidth: 2,
+          tension: 0.25,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display:false } },
+        scales: {
+          x: { ticks: { color:'#8a939b', maxTicksLimit:8, font:{family:'JetBrains Mono', size:10} }, grid:{ color:'#2a2f33' } },
+          y: { ticks: { color:'#8a939b', font:{family:'JetBrains Mono', size:10}, callback:(v)=>fmtCompact(v) }, grid:{ color:'#2a2f33' } }
+        }
+      }
+    });
+
+    // rundown table
+    const top10 = [...videos].sort((a,b)=>b.views-a.views).slice(0,10);
+    const body = document.getElementById('rundownBody');
+    body.innerHTML = '';
+    top10.forEach((v, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="rk">${String(i+1).padStart(2,'0')}</td>
+        <td class="vtitle"><a href="https://youtube.com/watch?v=${v.id}" target="_blank">${v.title}</a><div class="vdate">${fmtDate(v.publishedAt)}</div></td>
+        <td class="vdate">${fmtDate(v.publishedAt)}</td>
+        <td class="num-cell">${fmtNum(v.views)}</td>
+        <td class="num-cell">${fmtNum(v.likes)}</td>
+        <td class="num-cell">${fmtNum(v.comments)}</td>
+      `;
+      body.appendChild(tr);
+    });
+
+    document.getElementById('results').style.display = 'block';
+    setStatus('Diagnostic complete — sample of ' + videos.length + ' most recent uploads.');
+  } catch (err) {
+    setStatus(err.message || 'Something went wrong.', true);
+  } finally {
+    runBtn.disabled = false;
+    runBtn.classList.remove('loading');
+  }
+}
+
+runBtn.addEventListener('click', runAnalysis);
+document.getElementById('channelInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runAnalysis(); });
+</script>
+</body>
+</html>
